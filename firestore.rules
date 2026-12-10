@@ -1,0 +1,153 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['ownerId', 'buildingName', 'dailyAlertM3', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'buildingName', 'dailyAlertM3', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.buildingName is string
+        && data.buildingName.size() >= 1 && data.buildingName.size() <= 100
+        && data.dailyAlertM3 is number
+        && data.dailyAlertM3 >= 0 && data.dailyAlertM3 <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReading(data) {
+      return data.keys().hasAll(['ownerId', 'meterId', 'date', 'time', 'valueM3', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'meterId', 'date', 'time', 'valueM3', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.meterId is string
+        && data.meterId.size() <= 20
+        && (data.meterId == 'democracia' || data.meterId == 'oquendo')
+        && data.date is string
+        && data.date.size() == 10
+        && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.time is string
+        && data.time.size() == 5
+        && data.time.matches('^\\d{2}:\\d{2}$')
+        && data.valueM3 is number
+        && data.valueM3 >= 0 && data.valueM3 <= 100000000
+        && data.notes is string
+        && data.notes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStateBill(data) {
+      return data.keys().hasAll(['ownerId', 'scope', 'periodLabel', 'startDate', 'endDate', 'billedM3', 'referenceCode', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'scope', 'periodLabel', 'startDate', 'endDate', 'billedM3', 'referenceCode', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.scope is string
+        && data.scope.size() <= 20
+        && (data.scope == 'total' || data.scope == 'democracia' || data.scope == 'oquendo')
+        && data.periodLabel is string
+        && data.periodLabel.size() >= 1 && data.periodLabel.size() <= 80
+        && data.startDate is string
+        && data.startDate.size() == 10
+        && data.startDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.endDate is string
+        && data.endDate.size() == 10
+        && data.endDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.billedM3 is number
+        && data.billedM3 >= 0 && data.billedM3 <= 100000000
+        && data.referenceCode is string
+        && data.referenceCode.size() <= 60
+        && data.notes is string
+        && data.notes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['buildingName', 'dailyAlertM3', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(userId) && userId == request.auth.uid && existing().ownerId == request.auth.uid;
+    }
+
+    match /readings/{readingId} {
+      allow get: if isSignedIn() && isValidId(readingId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(readingId)
+        && isValidReading(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(readingId)
+        && isValidReading(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['meterId', 'date', 'time', 'valueM3', 'notes', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(readingId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /stateBills/{billId} {
+      allow get: if isSignedIn() && isValidId(billId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(billId)
+        && isValidStateBill(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(billId)
+        && isValidStateBill(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['scope', 'periodLabel', 'startDate', 'endDate', 'billedM3', 'referenceCode', 'notes', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(billId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

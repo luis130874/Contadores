@@ -1,0 +1,165 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Configuración privada del edificio y umbrales de alerta para los caudalímetros.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID del propietario autenticado."
+        },
+        "buildingName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Nombre o dirección de referencia del edificio."
+        },
+        "dailyAlertM3": {
+          "type": "number",
+          "description": "Umbral diario opcional de alerta en metros cúbicos."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de creación del servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de actualización del servidor."
+        }
+      },
+      "required": ["ownerId", "buildingName", "dailyAlertM3", "createdAt", "updatedAt"]
+    },
+    "MeterReading": {
+      "title": "MeterReading",
+      "description": "Lectura acumulada de un caudalímetro (Calle Democracia o Calle Oquendo).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID del propietario autenticado."
+        },
+        "meterId": {
+          "type": "string",
+          "enum": ["democracia", "oquendo"],
+          "maxLength": 20,
+          "description": "Identificador del caudalímetro según la calle."
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10,
+          "description": "Fecha de la lectura en formato YYYY-MM-DD."
+        },
+        "time": {
+          "type": "string",
+          "pattern": "^\\d{2}:\\d{2}$",
+          "maxLength": 5,
+          "description": "Hora de la lectura en formato HH:mm."
+        },
+        "valueM3": {
+          "type": "number",
+          "description": "Lectura acumulada en metros cúbicos."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Observaciones opcionales sobre la lectura."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de creación del servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de última modificación del servidor."
+        }
+      },
+      "required": ["ownerId", "meterId", "date", "time", "valueM3", "notes", "createdAt", "updatedAt"]
+    },
+    "StateUtilityBill": {
+      "title": "StateUtilityBill",
+      "description": "Período o boleta del ente estatal para comparar contra las lecturas propias.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID del propietario autenticado."
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["total", "democracia", "oquendo"],
+          "maxLength": 20,
+          "description": "Alcance de la boleta estatal (edificio total o calle específica)."
+        },
+        "periodLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Etiqueta del período facturado (ej. Noviembre 2026)."
+        },
+        "startDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10,
+          "description": "Fecha de inicio del período facturado (YYYY-MM-DD)."
+        },
+        "endDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10,
+          "description": "Fecha de cierre del período facturado (YYYY-MM-DD)."
+        },
+        "billedM3": {
+          "type": "number",
+          "description": "Consumo facturado por el ente estatal en metros cúbicos."
+        },
+        "referenceCode": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Número de factura o cuenta del ente estatal."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Notas para reclamo o auditoría."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de creación del servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo de última modificación del servidor."
+        }
+      },
+      "required": ["ownerId", "scope", "periodLabel", "startDate", "endDate", "billedM3", "referenceCode", "notes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Configuración privada del edificio por usuario."
+    },
+    "/readings/{readingId}": {
+      "schema": { "$ref": "#/entities/MeterReading" },
+      "description": "Registro de lecturas de los caudalímetros Democracia y Oquendo."
+    },
+    "/stateBills/{billId}": {
+      "schema": { "$ref": "#/entities/StateUtilityBill" },
+      "description": "Registros de consumo facturado por el ente estatal para comparación."
+    }
+  }
+}

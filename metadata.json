@@ -1,0 +1,6 @@
+{
+  "name": "AquaControl — Caudalímetros",
+  "description": "Control de lecturas, consumo diario y comparativa con el ente estatal para los caudalímetros de las calles Democracia y Hocquart.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
