@@ -17,6 +17,18 @@
           "maxLength": 100,
           "description": "Nombre o dirección de referencia del edificio."
         },
+        "meter1Name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Nombre personalizado del primer caudalímetro."
+        },
+        "meter2Name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Nombre personalizado del segundo caudalímetro."
+        },
         "dailyAlertM3": {
           "type": "number",
           "description": "Umbral diario opcional de alerta en metros cúbicos."
@@ -32,7 +44,7 @@
           "description": "Marca de tiempo de actualización del servidor."
         }
       },
-      "required": ["ownerId", "buildingName", "dailyAlertM3", "createdAt", "updatedAt"]
+      "required": ["ownerId", "buildingName", "meter1Name", "meter2Name", "dailyAlertM3", "createdAt", "updatedAt"]
     },
     "MeterReading": {
       "title": "MeterReading",

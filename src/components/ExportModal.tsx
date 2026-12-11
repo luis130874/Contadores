@@ -140,7 +140,7 @@ export function ExportModal({
                 <div>
                   <div className="text-sm font-bold text-slate-900">Planilla Excel (.xlsx)</div>
                   <div className="text-xs text-slate-500">
-                    Resumen, Calle Democracia, Calle Hocquart y Ente Estatal
+                    Resumen, {bundle.meterNames.democracia}, {bundle.meterNames.oquendo} y Ente Estatal
                   </div>
                 </div>
               </div>
@@ -204,7 +204,7 @@ export function ExportModal({
                 ¿Confirmar creación en Google Slides?
               </div>
               <p className="text-xs text-slate-700 leading-relaxed">
-                Se creará una nueva presentación en tu cuenta de Google Slides con 4 diapositivas: Portada, Resumen Democracia & Hocquart, Comparativa vs. Ente Estatal y Últimas Lecturas.
+                Se creará una nueva presentación en tu cuenta de Google Slides con 4 diapositivas: Portada, Resumen {bundle.meterNames.democracia} &amp; {bundle.meterNames.oquendo}, Comparativa vs. Ente Estatal y Últimas Lecturas.
               </p>
               <div className="flex items-center gap-2.5">
                 <button

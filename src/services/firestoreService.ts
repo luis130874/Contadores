@@ -101,33 +101,79 @@ export function subscribeStateBills(
   );
 }
 
+export const DEFAULT_BUILDING_NAME = 'Edificio Democracia & Hocquart';
+export const DEFAULT_METER1_NAME = 'Calle Democracia';
+export const DEFAULT_METER2_NAME = 'Calle Hocquart';
+
+function parseUserProfile(uid: string, data: Record<string, unknown>): UserProfile {
+  const rawName = String(data.buildingName || '').trim();
+  const buildingName =
+    !rawName || rawName === 'Edificio Democracia & Oquendo'
+      ? DEFAULT_BUILDING_NAME
+      : rawName;
+  const meter1Name = String(data.meter1Name || '').trim() || DEFAULT_METER1_NAME;
+  const meter2Name = String(data.meter2Name || '').trim() || DEFAULT_METER2_NAME;
+  return {
+    ownerId: String(data.ownerId || uid),
+    buildingName,
+    meter1Name,
+    meter2Name,
+    dailyAlertM3: Number(data.dailyAlertM3 ?? 25),
+  };
+}
+
+export function subscribeUserProfile(
+  uid: string,
+  onData: (profile: UserProfile) => void,
+  onError: (err: Error) => void
+) {
+  const path = `users/${uid}`;
+  const ref = doc(db, 'users', uid);
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (snap.exists()) {
+        onData(parseUserProfile(uid, snap.data() as Record<string, unknown>));
+      }
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch (wrapped) {
+        onError(wrapped as Error);
+      }
+    }
+  );
+}
+
 export async function ensureUserProfile(uid: string): Promise<UserProfile> {
   const path = `users/${uid}`;
   try {
     const ref = doc(db, 'users', uid);
     const snap = await getDoc(ref);
     if (snap.exists()) {
-      const data = snap.data();
-      const rawName = String(data.buildingName || 'Edificio Democracia & Hocquart');
-      const normalizedName =
-        rawName === 'Edificio Democracia & Oquendo'
-          ? 'Edificio Democracia & Hocquart'
-          : rawName;
-      if (rawName === 'Edificio Democracia & Oquendo') {
+      const data = snap.data() as Record<string, unknown>;
+      const parsed = parseUserProfile(uid, data);
+      if (
+        data.buildingName === 'Edificio Democracia & Oquendo' ||
+        !data.meter1Name ||
+        !data.meter2Name
+      ) {
         await updateDoc(ref, {
-          buildingName: 'Edificio Democracia & Hocquart',
+          buildingName: parsed.buildingName,
+          meter1Name: parsed.meter1Name,
+          meter2Name: parsed.meter2Name,
+          dailyAlertM3: parsed.dailyAlertM3,
           updatedAt: serverTimestamp(),
         });
       }
-      return {
-        ownerId: String(data.ownerId || uid),
-        buildingName: normalizedName,
-        dailyAlertM3: Number(data.dailyAlertM3 ?? 25),
-      };
+      return parsed;
     }
     const defaultProfile: UserProfile = {
       ownerId: uid,
-      buildingName: 'Edificio Democracia & Hocquart',
+      buildingName: DEFAULT_BUILDING_NAME,
+      meter1Name: DEFAULT_METER1_NAME,
+      meter2Name: DEFAULT_METER2_NAME,
       dailyAlertM3: 25,
     };
     await setDoc(ref, {
@@ -143,17 +189,48 @@ export async function ensureUserProfile(uid: string): Promise<UserProfile> {
 
 export async function updateUserProfile(
   uid: string,
-  buildingName: string,
-  dailyAlertM3: number
-): Promise<void> {
+  input: {
+    buildingName: string;
+    meter1Name: string;
+    meter2Name: string;
+    dailyAlertM3: number;
+  }
+): Promise<UserProfile> {
   const path = `users/${uid}`;
+  const cleanBuilding = clampString(input.buildingName || DEFAULT_BUILDING_NAME, 100) || DEFAULT_BUILDING_NAME;
+  const cleanMeter1 = clampString(input.meter1Name || DEFAULT_METER1_NAME, 60) || DEFAULT_METER1_NAME;
+  const cleanMeter2 = clampString(input.meter2Name || DEFAULT_METER2_NAME, 60) || DEFAULT_METER2_NAME;
+  const cleanAlert = Math.max(0, Math.min(100000, Number(input.dailyAlertM3) || 0));
+
   try {
     const ref = doc(db, 'users', uid);
-    await updateDoc(ref, {
-      buildingName: clampString(buildingName || 'Edificio Democracia & Hocquart', 100),
-      dailyAlertM3: Math.max(0, Math.min(100000, Number(dailyAlertM3) || 0)),
-      updatedAt: serverTimestamp(),
-    });
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        buildingName: cleanBuilding,
+        meter1Name: cleanMeter1,
+        meter2Name: cleanMeter2,
+        dailyAlertM3: cleanAlert,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ownerId: uid,
+        buildingName: cleanBuilding,
+        meter1Name: cleanMeter1,
+        meter2Name: cleanMeter2,
+        dailyAlertM3: cleanAlert,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return {
+      ownerId: uid,
+      buildingName: cleanBuilding,
+      meter1Name: cleanMeter1,
+      meter2Name: cleanMeter2,
+      dailyAlertM3: cleanAlert,
+    };
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }

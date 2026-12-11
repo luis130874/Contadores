@@ -20,6 +20,9 @@ import { GoogleSignInButton } from './components/GoogleSignInButton';
 import { ReadingModal } from './components/ReadingModal';
 import { getAccessToken, googleSignIn, initAuth, logout } from './firebase';
 import {
+  DEFAULT_BUILDING_NAME,
+  DEFAULT_METER1_NAME,
+  DEFAULT_METER2_NAME,
   deleteReading,
   deleteStateBill,
   ensureUserProfile,
@@ -28,12 +31,14 @@ import {
   seedSampleData,
   subscribeReadings,
   subscribeStateBills,
+  subscribeUserProfile,
   updateUserProfile,
 } from './services/firestoreService';
 import {
   BillComparison,
   DateRangePreset,
   MeterId,
+  MeterNames,
   MeterReading,
   StateUtilityBill,
   UserProfile,
@@ -44,7 +49,6 @@ import {
   computeMeterReadings,
   formatDisplayDate,
   getDateBoundsForPreset,
-  METER_LABELS,
   summarizeMeterInPeriod,
 } from './utils/waterAnalytics';
 
@@ -86,10 +90,13 @@ export default function App() {
   const [isDeleting, setIsDeleting] = useState(false);
 
   // Settings form state
-  const [settingsName, setSettingsName] = useState('');
+  const [settingsName, setSettingsName] = useState(DEFAULT_BUILDING_NAME);
+  const [settingsMeter1, setSettingsMeter1] = useState(DEFAULT_METER1_NAME);
+  const [settingsMeter2, setSettingsMeter2] = useState(DEFAULT_METER2_NAME);
   const [settingsAlert, setSettingsAlert] = useState('25');
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsSavedMsg, setSettingsSavedMsg] = useState<string | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
   const [isSeeding, setIsSeeding] = useState(false);
 
   useEffect(() => {
@@ -116,15 +123,27 @@ export default function App() {
     setDataLoading(true);
     setDataError(null);
 
+    const applyProfile = (prof: UserProfile) => {
+      setProfile(prof);
+      setSettingsName(prof.buildingName);
+      setSettingsMeter1(prof.meter1Name);
+      setSettingsMeter2(prof.meter2Name);
+      setSettingsAlert(String(prof.dailyAlertM3));
+    };
+
     ensureUserProfile(user.uid)
-      .then((prof) => {
-        setProfile(prof);
-        setSettingsName(prof.buildingName);
-        setSettingsAlert(String(prof.dailyAlertM3));
-      })
+      .then(applyProfile)
       .catch((err) => {
-        console.error(err);
+        setDataError(err instanceof Error ? err.message : 'No se pudo cargar la configuración.');
       });
+
+    const unsubProfile = subscribeUserProfile(
+      user.uid,
+      applyProfile,
+      (err) => {
+        setDataError(err.message);
+      }
+    );
 
     const unsubReadings = subscribeReadings(
       user.uid,
@@ -149,6 +168,7 @@ export default function App() {
     );
 
     return () => {
+      unsubProfile();
       unsubReadings();
       unsubBills();
     };
@@ -223,6 +243,14 @@ export default function App() {
     oquendo: oquendoSummary.latestReading,
   };
 
+  const meterNames: MeterNames = useMemo(
+    () => ({
+      democracia: profile?.meter1Name || DEFAULT_METER1_NAME,
+      oquendo: profile?.meter2Name || DEFAULT_METER2_NAME,
+    }),
+    [profile]
+  );
+
   const combinedHistory = useMemo(() => {
     const list = [
       ...(historyFilter === 'all' || historyFilter === 'democracia' ? democraciaComputed : []),
@@ -234,15 +262,16 @@ export default function App() {
           (r) =>
             r.date.includes(queryLower) ||
             r.notes.toLowerCase().includes(queryLower) ||
-            METER_LABELS[r.meterId].toLowerCase().includes(queryLower)
+            meterNames[r.meterId].toLowerCase().includes(queryLower)
         )
       : list;
     return filtered.sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`));
-  }, [democraciaComputed, oquendoComputed, historyFilter, historySearch]);
+  }, [democraciaComputed, oquendoComputed, historyFilter, historySearch, meterNames]);
 
   const exportBundle = useMemo(
     () => ({
-      buildingName: profile?.buildingName || 'Edificio Democracia & Hocquart',
+      buildingName: profile?.buildingName || DEFAULT_BUILDING_NAME,
+      meterNames,
       startDate,
       endDate,
       democraciaSummary,
@@ -254,6 +283,7 @@ export default function App() {
     }),
     [
       profile,
+      meterNames,
       startDate,
       endDate,
       democraciaSummary,
@@ -291,15 +321,25 @@ export default function App() {
     if (!user) return;
     setSettingsSaving(true);
     setSettingsSavedMsg(null);
+    setSettingsError(null);
     try {
       const numAlert = Number(settingsAlert.replace(',', '.')) || 0;
-      await updateUserProfile(user.uid, settingsName, numAlert);
-      setProfile((prev) =>
-        prev
-          ? { ...prev, buildingName: settingsName.trim(), dailyAlertM3: numAlert }
-          : null
+      const saved = await updateUserProfile(user.uid, {
+        buildingName: settingsName,
+        meter1Name: settingsMeter1,
+        meter2Name: settingsMeter2,
+        dailyAlertM3: numAlert,
+      });
+      setProfile(saved);
+      setSettingsName(saved.buildingName);
+      setSettingsMeter1(saved.meter1Name);
+      setSettingsMeter2(saved.meter2Name);
+      setSettingsAlert(String(saved.dailyAlertM3));
+      setSettingsSavedMsg('Configuración guardada correctamente.');
+    } catch (err) {
+      setSettingsError(
+        err instanceof Error ? err.message : 'No se pudo guardar la configuración.'
       );
-      setSettingsSavedMsg('Configuración guardada.');
     } finally {
       setSettingsSaving(false);
     }
@@ -595,11 +635,11 @@ export default function App() {
 
                   <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-sky-700">Calle Democracia</span>
+                      <span className="text-xs font-semibold text-sky-700 truncate">{meterNames.democracia}</span>
                       <button
                         type="button"
                         onClick={() => openNewReading('democracia')}
-                        className="text-xs font-semibold text-sky-700 hover:underline"
+                        className="text-xs font-semibold text-sky-700 hover:underline shrink-0"
                       >
                         + Cargar
                       </button>
@@ -618,11 +658,11 @@ export default function App() {
 
                   <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-teal-700">Calle Hocquart</span>
+                      <span className="text-xs font-semibold text-teal-700 truncate">{meterNames.oquendo}</span>
                       <button
                         type="button"
                         onClick={() => openNewReading('oquendo')}
-                        className="text-xs font-semibold text-teal-700 hover:underline"
+                        className="text-xs font-semibold text-teal-700 hover:underline shrink-0"
                       >
                         + Cargar
                       </button>
@@ -688,6 +728,7 @@ export default function App() {
                   timeline={timeline}
                   democraciaSummary={democraciaSummary}
                   oquendoSummary={oquendoSummary}
+                  meterNames={meterNames}
                   latestBillComparison={latestBillComparison}
                   dailyAlertM3={profile?.dailyAlertM3 ?? 25}
                   onGoToBills={() => setActiveTab('estatal')}
@@ -724,7 +765,7 @@ export default function App() {
                                 r.meterId === 'democracia' ? 'text-sky-700' : 'text-teal-700'
                               }
                             >
-                              {METER_LABELS[r.meterId]}
+                              {meterNames[r.meterId]}
                             </span>
                           </div>
                           <div className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
@@ -819,9 +860,9 @@ export default function App() {
                   const statePct = Math.round((comp.bill.billedM3 / maxBar) * 100);
                   const scopeText =
                     comp.bill.scope === 'democracia'
-                      ? 'Calle Democracia'
+                      ? meterNames.democracia
                       : comp.bill.scope === 'oquendo'
-                        ? 'Calle Hocquart'
+                        ? meterNames.oquendo
                         : 'Ambas calles (Total)';
 
                   return (
@@ -933,7 +974,7 @@ export default function App() {
                         <div className="mt-1 opacity-85">
                           Cobertura: {comp.coveredDays}/{comp.totalDays} días
                           {comp.bill.scope === 'total' &&
-                            ` · Democracia ${comp.democraciaM3.toFixed(1)} m³ / Hocquart ${comp.oquendoM3.toFixed(1)} m³`}
+                            ` · ${meterNames.democracia} ${comp.democraciaM3.toFixed(1)} m³ / ${meterNames.oquendo} ${comp.oquendoM3.toFixed(1)} m³`}
                         </div>
                         {comp.bill.notes && (
                           <div className="mt-1.5 pt-1.5 border-t border-black/10 text-slate-700">
@@ -974,9 +1015,9 @@ export default function App() {
               <div className="inline-flex items-center p-1 bg-slate-200/70 rounded-xl self-start">
                 {(
                   [
-                    { id: 'all', label: 'Ambas calles' },
-                    { id: 'democracia', label: 'Democracia' },
-                    { id: 'oquendo', label: 'Hocquart' },
+                    { id: 'all', label: 'Ambos medidores' },
+                    { id: 'democracia', label: meterNames.democracia },
+                    { id: 'oquendo', label: meterNames.oquendo },
                   ] as const
                 ).map((f) => (
                   <button
@@ -1036,7 +1077,7 @@ export default function App() {
                                 r.meterId === 'democracia' ? 'text-sky-700' : 'text-teal-700'
                               }
                             >
-                              {METER_LABELS[r.meterId]}
+                              {meterNames[r.meterId]}
                             </span>
                           </td>
                           <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-slate-900">
@@ -1082,7 +1123,7 @@ export default function App() {
                                 setConfirmDelete({
                                   type: 'reading',
                                   id: r.id,
-                                  label: `${METER_LABELS[r.meterId]} (${formatDisplayDate(r.date)})`,
+                                  label: `${meterNames[r.meterId]} (${formatDisplayDate(r.date)})`,
                                 })
                               }
                               aria-label="Eliminar lectura"
@@ -1108,7 +1149,7 @@ export default function App() {
                               r.meterId === 'democracia' ? 'text-sky-700' : 'text-teal-700'
                             }
                           >
-                            {METER_LABELS[r.meterId]}
+                            {meterNames[r.meterId]}
                           </span>
                         </div>
                         <div className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
@@ -1150,7 +1191,7 @@ export default function App() {
                             setConfirmDelete({
                               type: 'reading',
                               id: r.id,
-                              label: `${METER_LABELS[r.meterId]} (${formatDisplayDate(r.date)})`,
+                              label: `${meterNames[r.meterId]} (${formatDisplayDate(r.date)})`,
                             })
                           }
                           aria-label="Eliminar lectura"
@@ -1194,8 +1235,47 @@ export default function App() {
                   maxLength={100}
                   value={settingsName}
                   onChange={(e) => setSettingsName(e.target.value)}
+                  placeholder="Ej. Edificio Democracia & Hocquart"
                   className="w-full h-11 px-3.5 text-sm text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-600"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="meter1-name"
+                    className="block text-xs font-semibold text-sky-700 mb-1.5"
+                  >
+                    Nombre del medidor 1
+                  </label>
+                  <input
+                    id="meter1-name"
+                    type="text"
+                    maxLength={60}
+                    value={settingsMeter1}
+                    onChange={(e) => setSettingsMeter1(e.target.value)}
+                    placeholder="Ej. Calle Democracia"
+                    className="w-full h-11 px-3.5 text-sm text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-600"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="meter2-name"
+                    className="block text-xs font-semibold text-teal-700 mb-1.5"
+                  >
+                    Nombre del medidor 2
+                  </label>
+                  <input
+                    id="meter2-name"
+                    type="text"
+                    maxLength={60}
+                    value={settingsMeter2}
+                    onChange={(e) => setSettingsMeter2(e.target.value)}
+                    placeholder="Ej. Calle Hocquart"
+                    className="w-full h-11 px-3.5 text-sm text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  />
+                </div>
               </div>
 
               <div>
@@ -1214,6 +1294,12 @@ export default function App() {
                   className="w-full h-11 px-3.5 text-sm font-mono tabular-nums text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-600"
                 />
               </div>
+
+              {settingsError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+                  {settingsError}
+                </div>
+              )}
 
               {settingsSavedMsg && (
                 <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-medium">
@@ -1336,6 +1422,7 @@ export default function App() {
         initialMeterId={readingInitialMeter}
         editingReading={editingReading}
         latestByMeter={latestByMeter}
+        meterNames={meterNames}
       />
 
       <BillModal
@@ -1351,6 +1438,7 @@ export default function App() {
         editingBill={editingBill}
         democraciaComputed={democraciaComputed}
         oquendoComputed={oquendoComputed}
+        meterNames={meterNames}
       />
 
       <ExportModal

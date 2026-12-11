@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { BillComparison, DailyPoint, MeterSummary } from '../types';
+import { BillComparison, DailyPoint, MeterNames, MeterSummary } from '../types';
 import { formatDisplayDate } from '../utils/waterAnalytics';
 
 interface ConsumptionChartsProps {
   timeline: DailyPoint[];
   democraciaSummary: MeterSummary;
   oquendoSummary: MeterSummary;
+  meterNames: MeterNames;
   latestBillComparison: BillComparison | null;
   dailyAlertM3: number;
   onGoToBills: () => void;
@@ -15,6 +16,7 @@ export function ConsumptionCharts({
   timeline,
   democraciaSummary,
   oquendoSummary,
+  meterNames,
   latestBillComparison,
   dailyAlertM3,
   onGoToBills,
@@ -133,11 +135,11 @@ export function ConsumptionCharts({
             <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
               <span className="inline-flex items-center gap-1.5 text-sky-700 font-semibold">
                 <span className="w-2.5 h-2.5 rounded-xs bg-sky-600 inline-block" />
-                Democracia: {activePoint.democraciaM3.toFixed(1)} m³
+                {meterNames.democracia}: {activePoint.democraciaM3.toFixed(1)} m³
               </span>
               <span className="inline-flex items-center gap-1.5 text-teal-700 font-semibold">
                 <span className="w-2.5 h-2.5 rounded-xs bg-teal-600 inline-block" />
-                Hocquart: {activePoint.oquendoM3.toFixed(1)} m³
+                {meterNames.oquendo}: {activePoint.oquendoM3.toFixed(1)} m³
               </span>
               <span className="text-slate-900 font-bold">
                 Total: {activePoint.totalM3.toFixed(1)} m³
@@ -335,11 +337,11 @@ export function ConsumptionCharts({
         <div className="flex flex-wrap items-center gap-5 pt-3 border-t border-slate-100 text-xs text-slate-600">
           <span className="inline-flex items-center gap-2">
             <span className="w-3 h-3 rounded-xs bg-sky-600 inline-block" />
-            Calle Democracia
+            {meterNames.democracia}
           </span>
           <span className="inline-flex items-center gap-2">
             <span className="w-3 h-3 rounded-xs bg-teal-600 inline-block" />
-            Calle Hocquart
+            {meterNames.oquendo}
           </span>
           {stateDailyAvg !== null && (
             <span className="inline-flex items-center gap-2 text-amber-700 font-medium">
@@ -363,24 +365,24 @@ export function ConsumptionCharts({
             <div
               style={{ width: `${demShare}%` }}
               className="bg-sky-600 transition-all duration-300"
-              title={`Democracia ${demShare}%`}
+              title={`${meterNames.democracia} ${demShare}%`}
             />
             <div
               style={{ width: `${oquShare}%` }}
               className="bg-teal-600 transition-all duration-300"
-              title={`Hocquart ${oquShare}%`}
+              title={`${meterNames.oquendo} ${oquShare}%`}
             />
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
             <div>
-              <div className="text-slate-500">Calle Democracia</div>
+              <div className="text-slate-500 truncate">{meterNames.democracia}</div>
               <div className="font-mono font-bold text-slate-900 text-sm tabular-nums mt-0.5">
                 {democraciaSummary.totalConsumptionM3.toFixed(1)} m³ ({demShare}%)
               </div>
             </div>
             <div className="text-right">
-              <div className="text-slate-500">Calle Hocquart</div>
+              <div className="text-slate-500 truncate">{meterNames.oquendo}</div>
               <div className="font-mono font-bold text-slate-900 text-sm tabular-nums mt-0.5">
                 {oquendoSummary.totalConsumptionM3.toFixed(1)} m³ ({oquShare}%)
               </div>

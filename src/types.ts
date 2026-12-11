@@ -1,5 +1,10 @@
 export type MeterId = 'democracia' | 'oquendo';
 
+export interface MeterNames {
+  democracia: string;
+  oquendo: string;
+}
+
 export type BillScope = 'total' | 'democracia' | 'oquendo';
 
 export type DateRangePreset = '7d' | '30d' | '90d' | 'all';
@@ -7,6 +12,8 @@ export type DateRangePreset = '7d' | '30d' | '90d' | 'all';
 export interface UserProfile {
   ownerId: string;
   buildingName: string;
+  meter1Name: string;
+  meter2Name: string;
   dailyAlertM3: number;
   createdAt?: unknown;
   updatedAt?: unknown;

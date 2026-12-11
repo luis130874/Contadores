@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { MeterId, MeterReading } from '../types';
+import { MeterId, MeterNames, MeterReading } from '../types';
 import { diffCalendarDays, formatDisplayDate } from '../utils/waterAnalytics';
 
 interface ReadingModalProps {
@@ -13,6 +13,7 @@ interface ReadingModalProps {
   initialMeterId?: MeterId;
   editingReading?: MeterReading | null;
   latestByMeter: Record<MeterId, MeterReading | null>;
+  meterNames: MeterNames;
 }
 
 export function ReadingModal({
@@ -22,6 +23,7 @@ export function ReadingModal({
   initialMeterId = 'democracia',
   editingReading = null,
   latestByMeter,
+  meterNames,
 }: ReadingModalProps) {
   const [meterId, setMeterId] = useState<MeterId>(initialMeterId);
   const [date, setDate] = useState('');
@@ -135,24 +137,24 @@ export function ReadingModal({
               <button
                 type="button"
                 onClick={() => setMeterId('democracia')}
-                className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
+                className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-semibold transition-colors truncate ${
                   meterId === 'democracia'
                     ? 'bg-sky-600 text-white shadow-xs'
                     : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
-                Calle Democracia
+                {meterNames.democracia}
               </button>
               <button
                 type="button"
                 onClick={() => setMeterId('oquendo')}
-                className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
+                className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-semibold transition-colors truncate ${
                   meterId === 'oquendo'
                     ? 'bg-teal-600 text-white shadow-xs'
                     : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
-                Calle Hocquart
+                {meterNames.oquendo}
               </button>
             </div>
           </div>

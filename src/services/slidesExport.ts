@@ -46,7 +46,7 @@ export async function createWaterAuditPresentation(
     requests.push({
       insertText: {
         objectId: firstElements[0].objectId,
-        text: `Control de Caudalímetros\nCalles Democracia y Hocquart`,
+        text: `Control de Caudalímetros\n${bundle.meterNames.democracia} y ${bundle.meterNames.oquendo}`,
       },
     });
   }
@@ -121,7 +121,7 @@ export async function createWaterAuditPresentation(
   const summaryMatrix = [
     ['Medidor', 'Consumo Período (m3)', 'Promedio (m3/día)', 'Última Lectura'],
     [
-      'Calle Democracia',
+      bundle.meterNames.democracia,
       `${bundle.democraciaSummary.totalConsumptionM3.toFixed(1)} m3`,
       `${bundle.democraciaSummary.avgDailyM3.toFixed(2)} m3/día`,
       bundle.democraciaSummary.latestReading
@@ -129,7 +129,7 @@ export async function createWaterAuditPresentation(
         : 'Sin datos',
     ],
     [
-      'Calle Hocquart',
+      bundle.meterNames.oquendo,
       `${bundle.oquendoSummary.totalConsumptionM3.toFixed(1)} m3`,
       `${bundle.oquendoSummary.avgDailyM3.toFixed(2)} m3/día`,
       bundle.oquendoSummary.latestReading
@@ -276,8 +276,8 @@ export async function createWaterAuditPresentation(
   const slide4Id = 'slide_recent_readings';
   const s4TitleId = 's4_title_box';
   const combinedRecent = [
-    ...bundle.democraciaReadings.map((r) => ({ ...r, street: 'Democracia' })),
-    ...bundle.oquendoReadings.map((r) => ({ ...r, street: 'Hocquart' })),
+    ...bundle.democraciaReadings.map((r) => ({ ...r, street: bundle.meterNames.democracia })),
+    ...bundle.oquendoReadings.map((r) => ({ ...r, street: bundle.meterNames.oquendo })),
   ]
     .sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`))
     .slice(0, 7);

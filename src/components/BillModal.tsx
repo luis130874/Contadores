@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { BillScope, ComputedReading, StateUtilityBill } from '../types';
+import { BillScope, ComputedReading, MeterNames, StateUtilityBill } from '../types';
 import { compareBillWithReadings } from '../utils/waterAnalytics';
 
 interface BillModalProps {
@@ -21,6 +21,7 @@ interface BillModalProps {
   editingBill?: StateUtilityBill | null;
   democraciaComputed: ComputedReading[];
   oquendoComputed: ComputedReading[];
+  meterNames: MeterNames;
 }
 
 export function BillModal({
@@ -30,6 +31,7 @@ export function BillModal({
   editingBill = null,
   democraciaComputed,
   oquendoComputed,
+  meterNames,
 }: BillModalProps) {
   const [scope, setScope] = useState<BillScope>('total');
   const [periodLabel, setPeriodLabel] = useState('');
@@ -170,20 +172,20 @@ export function BillModal({
               <button
                 type="button"
                 onClick={() => setScope('democracia')}
-                className={`min-h-[42px] px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`min-h-[42px] px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors truncate ${
                   scope === 'democracia' ? 'bg-sky-600 text-white' : 'text-slate-700'
                 }`}
               >
-                Democracia
+                {meterNames.democracia}
               </button>
               <button
                 type="button"
                 onClick={() => setScope('oquendo')}
-                className={`min-h-[42px] px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`min-h-[42px] px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors truncate ${
                   scope === 'oquendo' ? 'bg-teal-600 text-white' : 'text-slate-700'
                 }`}
               >
-                Hocquart
+                {meterNames.oquendo}
               </button>
             </div>
           </div>

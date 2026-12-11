@@ -5,12 +5,14 @@ import {
   BillComparison,
   ComputedReading,
   DailyPoint,
+  MeterNames,
   MeterSummary,
 } from '../types';
 import { formatDisplayDate } from '../utils/waterAnalytics';
 
 export interface ExportBundle {
   buildingName: string;
+  meterNames: MeterNames;
   startDate: string;
   endDate: string;
   democraciaSummary: MeterSummary;
@@ -21,16 +23,22 @@ export interface ExportBundle {
   comparisons: BillComparison[];
 }
 
-function scopeLabel(scope: string): string {
-  if (scope === 'democracia') return 'Calle Democracia';
-  if (scope === 'oquendo') return 'Calle Hocquart';
+function scopeLabel(scope: string, meterNames: MeterNames): string {
+  if (scope === 'democracia') return meterNames.democracia;
+  if (scope === 'oquendo') return meterNames.oquendo;
   return 'Edificio Total (Ambas)';
+}
+
+function sanitizeSheetName(name: string, fallback: string): string {
+  const cleaned = name.replace(/[\\/?*[\]:]/g, ' ').trim().slice(0, 31);
+  return cleaned || fallback;
 }
 
 function renderComparisonChartDataUrl(
   timeline: DailyPoint[],
   demSummary: MeterSummary,
-  oquSummary: MeterSummary
+  oquSummary: MeterSummary,
+  meterNames: MeterNames
 ): string | null {
   try {
     const canvas = document.createElement('canvas');
@@ -45,19 +53,19 @@ function renderComparisonChartDataUrl(
     // Title
     ctx.fillStyle = '#0F172A';
     ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('Consumo Diario Promedio (m3/día) — Calle Democracia vs. Calle Hocquart', 40, 38);
+    ctx.fillText(`Consumo Diario Promedio (m3/día) — ${meterNames.democracia} vs. ${meterNames.oquendo}`, 40, 38);
 
     // Legend
     ctx.fillStyle = '#0284C7';
     ctx.fillRect(40, 56, 16, 12);
     ctx.fillStyle = '#334155';
     ctx.font = '14px sans-serif';
-    ctx.fillText(`Democracia (${demSummary.totalConsumptionM3.toFixed(1)} m3)`, 64, 67);
+    ctx.fillText(`${meterNames.democracia} (${demSummary.totalConsumptionM3.toFixed(1)} m3)`, 64, 67);
 
     ctx.fillStyle = '#0D9488';
-    ctx.fillRect(280, 56, 16, 12);
+    ctx.fillRect(360, 56, 16, 12);
     ctx.fillStyle = '#334155';
-    ctx.fillText(`Hocquart (${oquSummary.totalConsumptionM3.toFixed(1)} m3)`, 304, 67);
+    ctx.fillText(`${meterNames.oquendo} (${oquSummary.totalConsumptionM3.toFixed(1)} m3)`, 384, 67);
 
     const chartLeft = 65;
     const chartTop = 95;
@@ -138,7 +146,7 @@ export function exportToExcel(bundle: ExportBundle, includeBills = true): void {
     ['Período analizado', `${formatDisplayDate(bundle.startDate)} al ${formatDisplayDate(bundle.endDate)}`],
     ['Fecha de exportación', formatDisplayDate(new Date().toISOString().slice(0, 10))],
     [],
-    ['Indicador', 'Calle Democracia', 'Calle Hocquart', 'Total Edificio'],
+    ['Indicador', bundle.meterNames.democracia, bundle.meterNames.oquendo, 'Total Edificio'],
     [
       'Consumo en el período (m3)',
       bundle.democraciaSummary.totalConsumptionM3,
@@ -201,8 +209,13 @@ export function exportToExcel(bundle: ExportBundle, includeBills = true): void {
     return ws;
   };
 
-  XLSX.utils.book_append_sheet(wb, buildMeterSheet(bundle.democraciaReadings), 'Calle Democracia');
-  XLSX.utils.book_append_sheet(wb, buildMeterSheet(bundle.oquendoReadings), 'Calle Hocquart');
+  const sheet1Name = sanitizeSheetName(bundle.meterNames.democracia, 'Medidor 1');
+  let sheet2Name = sanitizeSheetName(bundle.meterNames.oquendo, 'Medidor 2');
+  if (sheet2Name.toLowerCase() === sheet1Name.toLowerCase()) {
+    sheet2Name = sanitizeSheetName(`${sheet2Name} 2`, 'Medidor 2');
+  }
+  XLSX.utils.book_append_sheet(wb, buildMeterSheet(bundle.democraciaReadings), sheet1Name);
+  XLSX.utils.book_append_sheet(wb, buildMeterSheet(bundle.oquendoReadings), sheet2Name);
 
   if (includeBills) {
     const billHeader = [
@@ -221,7 +234,7 @@ export function exportToExcel(bundle: ExportBundle, includeBills = true): void {
     ];
     const billRows = bundle.comparisons.map((c) => [
       c.bill.periodLabel,
-      scopeLabel(c.bill.scope),
+      scopeLabel(c.bill.scope, bundle.meterNames),
       c.bill.startDate,
       c.bill.endDate,
       c.totalDays,
@@ -269,7 +282,7 @@ export function exportToPdf(bundle: ExportBundle, includeBills = true): void {
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
   doc.text(
-    `${bundle.buildingName}  ·  Calles Democracia y Hocquart  ·  ${formatDisplayDate(bundle.startDate)} al ${formatDisplayDate(bundle.endDate)}`,
+    `${bundle.buildingName}  ·  ${bundle.meterNames.democracia} y ${bundle.meterNames.oquendo}  ·  ${formatDisplayDate(bundle.startDate)} al ${formatDisplayDate(bundle.endDate)}`,
     14,
     21
   );
@@ -292,7 +305,7 @@ export function exportToPdf(bundle: ExportBundle, includeBills = true): void {
     head: [['Caudalímetro / Métrica', 'Consumo Período', 'Promedio Diario', 'Última Lectura']],
     body: [
       [
-        'Calle Democracia',
+        bundle.meterNames.democracia,
         `${bundle.democraciaSummary.totalConsumptionM3.toFixed(1)} m3`,
         `${bundle.democraciaSummary.avgDailyM3.toFixed(2)} m3/día`,
         bundle.democraciaSummary.latestReading
@@ -300,7 +313,7 @@ export function exportToPdf(bundle: ExportBundle, includeBills = true): void {
           : 'Sin registros',
       ],
       [
-        'Calle Hocquart',
+        bundle.meterNames.oquendo,
         `${bundle.oquendoSummary.totalConsumptionM3.toFixed(1)} m3`,
         `${bundle.oquendoSummary.avgDailyM3.toFixed(2)} m3/día`,
         bundle.oquendoSummary.latestReading
@@ -321,7 +334,8 @@ export function exportToPdf(bundle: ExportBundle, includeBills = true): void {
   const chartUrl = renderComparisonChartDataUrl(
     bundle.timeline,
     bundle.democraciaSummary,
-    bundle.oquendoSummary
+    bundle.oquendoSummary,
+    bundle.meterNames
   );
   if (chartUrl) {
     doc.addImage(chartUrl, 'PNG', 14, cursorY, pageWidth - 28, 66);
@@ -342,7 +356,7 @@ export function exportToPdf(bundle: ExportBundle, includeBills = true): void {
       head: [['Período', 'Alcance', 'Ente Estatal', 'Medido Propio', 'Diferencia', 'Cobertura']],
       body: bundle.comparisons.map((c) => [
         `${c.bill.periodLabel}\n(${formatDisplayDate(c.bill.startDate)} - ${formatDisplayDate(c.bill.endDate)})`,
-        scopeLabel(c.bill.scope),
+        scopeLabel(c.bill.scope, bundle.meterNames),
         `${c.bill.billedM3.toFixed(1)} m3`,
         `${c.measuredM3.toFixed(1)} m3`,
         `${c.differenceM3 >= 0 ? '+' : ''}${c.differenceM3.toFixed(1)} m3 (${c.differencePct !== null ? `${c.differencePct > 0 ? '+' : ''}${c.differencePct}%` : '-'})`,
@@ -390,8 +404,8 @@ export function exportToPdf(bundle: ExportBundle, includeBills = true): void {
     cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
   };
 
-  appendReadingsSection('Historial — Caudalímetro Calle Democracia', bundle.democraciaReadings, [2, 132, 199]);
-  appendReadingsSection('Historial — Caudalímetro Calle Hocquart', bundle.oquendoReadings, [13, 148, 136]);
+  appendReadingsSection(`Historial — ${bundle.meterNames.democracia}`, bundle.democraciaReadings, [2, 132, 199]);
+  appendReadingsSection(`Historial — ${bundle.meterNames.oquendo}`, bundle.oquendoReadings, [13, 148, 136]);
 
   const todayStr = new Date().toISOString().slice(0, 10);
   doc.save(`AquaControl_Reporte_${todayStr}.pdf`);
